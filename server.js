@@ -2,6 +2,7 @@
 
 const http = require('node:http');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { compararOrdenes } = require('./lib/comparar');
 const { Almacen } = require('./lib/almacen');
@@ -17,7 +18,10 @@ if (fs.existsSync(ARCHIVO_ENV)) process.loadEnvFile(ARCHIVO_ENV);
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const EN_VERCEL = Boolean(process.env.VERCEL);
+// En Vercel el disco del proyecto es de solo lectura: lo único escribible es /tmp (y se borra)
+const DATA_DIR =
+  process.env.DATA_DIR || (EN_VERCEL ? path.join(os.tmpdir(), 'ordenes-compra') : path.join(__dirname, 'data'));
 const LIMITE_BODY = 5 * 1024 * 1024; // 5 MB
 const LIMITE_PDF = 20 * 1024 * 1024; // 20 MB
 
@@ -86,28 +90,47 @@ function almacenesFirestore(proyecto, apiKey) {
   };
 }
 
-let almacenes = almacenesLocales();
+let almacenes = null;
 const estadoAlmacen = { almacen: 'local', proyecto: '', puedeEliminar: true, aviso: '' };
 
-/** Elige el almacenamiento al iniciar: Firebase si está configurado y las reglas lo permiten. */
+/** Elige el almacenamiento: Firebase si está configurado y las reglas lo permiten; si no, archivos locales. */
 async function prepararAlmacen() {
-  const proyecto = process.env.FIREBASE_PROJECT_ID;
-  const apiKey = process.env.FIREBASE_API_KEY;
-  const modo = (process.env.ALMACEN || (proyecto ? 'firestore' : 'local')).toLowerCase();
-  if (modo !== 'firestore') return;
+  const proyecto = (process.env.FIREBASE_PROJECT_ID || '').trim();
+  const apiKey = (process.env.FIREBASE_API_KEY || '').trim();
+  const modo = ((process.env.ALMACEN || '').trim() || (proyecto ? 'firestore' : 'local')).toLowerCase();
 
-  if (!proyecto || !apiKey) {
-    estadoAlmacen.aviso = 'ALMACEN=firestore pero faltan FIREBASE_PROJECT_ID o FIREBASE_API_KEY en .env. Se usa almacenamiento local.';
-    return;
+  if (modo === 'firestore') {
+    if (!proyecto || !apiKey) {
+      estadoAlmacen.aviso = 'ALMACEN=firestore pero faltan FIREBASE_PROJECT_ID o FIREBASE_API_KEY. Se usa almacenamiento local.';
+    } else {
+      const fb = almacenesFirestore(proyecto, apiKey);
+      try {
+        await fb.probar();
+        almacenes = fb;
+        Object.assign(estadoAlmacen, { almacen: 'firestore', proyecto, puedeEliminar: false, aviso: '' });
+        return;
+      } catch (err) {
+        estadoAlmacen.aviso = `${err.message}. Se usa almacenamiento local hasta que se corrija (y se reinicie la app).`;
+      }
+    }
   }
-  const fb = almacenesFirestore(proyecto, apiKey);
-  try {
-    await fb.probar();
-    almacenes = fb;
-    Object.assign(estadoAlmacen, { almacen: 'firestore', proyecto, puedeEliminar: false, aviso: '' });
-  } catch (err) {
-    estadoAlmacen.aviso = `${err.message}. Se usa almacenamiento local hasta que se corrija (y se reinicie la app).`;
+
+  almacenes = almacenesLocales();
+  if (EN_VERCEL) {
+    estadoAlmacen.aviso =
+      (estadoAlmacen.aviso ? estadoAlmacen.aviso + ' ' : '') +
+      'En Vercel el almacenamiento local es temporal y las órdenes se pierden: configura FIREBASE_PROJECT_ID y FIREBASE_API_KEY en Vercel.';
   }
+}
+
+// Se prepara una sola vez: al iniciar con npm start, o en la primera petición en Vercel
+let preparando = null;
+function asegurarAlmacen() {
+  preparando ||= prepararAlmacen().catch((err) => {
+    preparando = null; // reintentar en la próxima petición
+    throw err;
+  });
+  return preparando;
 }
 
 /* ---------- Utilidades HTTP ---------- */
@@ -339,7 +362,10 @@ function servirEstatico(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
-    if (url.pathname.startsWith('/api/')) return await manejarApi(req, res, url);
+    if (url.pathname.startsWith('/api/')) {
+      await asegurarAlmacen();
+      return await manejarApi(req, res, url);
+    }
     return servirEstatico(req, res, url);
   } catch (err) {
     const status = err.status || 500;
@@ -349,7 +375,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
-  prepararAlmacen().then(() => {
+  asegurarAlmacen().then(() => {
     server.listen(PORT, () => {
       console.log(`Órdenes de compra: http://localhost:${PORT}`);
       if (estadoAlmacen.almacen === 'firestore') {
@@ -362,4 +388,5 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, prepararAlmacen, estadoAlmacen };
+// Vercel usa el servidor exportado como función (no llama a listen)
+module.exports = server;

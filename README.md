@@ -82,6 +82,14 @@ Después de publicarlas hay que reiniciar la app.
 En Firebase no se permite eliminar (mismo criterio que Termopanel): se usa el estado "Anulada".
 Para trabajar solo local: `ALMACEN=local` en `.env`.
 
+### En Vercel
+
+Vercel ejecuta `server.js` como función (no lee `.env`). En *Settings → Environment Variables*
+del proyecto hay que definir `FIREBASE_PROJECT_ID` y `FIREBASE_API_KEY` (y `ALMACEN=firestore` o
+dejarla sin definir). `PORT` no se usa en Vercel. Sin Firebase la app funciona, pero guarda en una
+carpeta temporal que Vercel borra: las órdenes se pierden y se muestra un aviso. Después de
+cambiar variables hay que volver a desplegar (*Redeploy*).
+
 ## Cómo compara
 
 - Las líneas se emparejan por **código** (sin importar mayúsculas/espacios); si no hay código, por descripción.
