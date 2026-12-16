@@ -46,6 +46,15 @@ Abrir http://localhost:3000 (otro puerto: `$env:PORT=4000; npm start`).
 5. **Comparar con OC enviada** lleva las líneas a la pestaña Comparar como "OC generada".
 6. **Mi empresa** (arriba a la derecha): razón social, RUT, giro, dirección, teléfono y email que salen en el documento impreso.
 
+### Órdenes realizadas
+
+Tabla con todas las órdenes guardadas (o las comparaciones, eligiendo el tipo arriba a la derecha):
+
+- Buscar por Nº, proveedor, RUT, código o producto; filtrar por fechas (Hoy / Este mes / rango), estado y proveedor.
+- Clic en un encabezado para ordenar; clic en una fila para abrir la orden.
+- Arriba se suman neto, IVA y total de lo filtrado (las anuladas no suman).
+- **Exportar a Excel** descarga lo que se ve en la tabla.
+
 ### Buscar
 
 En la columna izquierda de cada pestaña:

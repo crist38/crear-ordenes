@@ -18,6 +18,7 @@
     </div>
     <nav class="pestanas" role="tablist">
       <button class="pestana activa" role="tab" data-vista="vista-tradicional" aria-selected="true">Orden tradicional</button>
+      <button class="pestana" role="tab" data-vista="vista-realizadas" aria-selected="false">Órdenes realizadas</button>
       <button class="pestana" role="tab" data-vista="vista-comparar" aria-selected="false">Comparar OC</button>
     </nav>
     <div class="barra-der">
@@ -26,6 +27,44 @@
       <button id="btn-empresa" class="btn sec">Mi empresa</button>
     </div>
   </header>
+
+  <div class="vista" id="vista-realizadas" hidden>
+    <main class="principal ancho">
+      <section class="tarjeta">
+        <div class="tarjeta-titulo">
+          <h2>Órdenes realizadas</h2>
+          <div class="acciones">
+            <select id="r-tipo" aria-label="Tipo de orden">
+              <option value="tradicionales">Órdenes de compra</option>
+              <option value="ordenes">Comparaciones de OC</option>
+            </select>
+            <button id="r-exportar" class="btn sec">Exportar a Excel</button>
+          </div>
+        </div>
+        <div class="filtros barra-filtros" data-filtros="r-">
+          <input id="r-buscar" type="search" placeholder="Buscar Nº, proveedor, RUT, código o producto…" aria-label="Buscar órdenes realizadas">
+          <div class="rapidos">
+            <button class="chip" data-rango="hoy">Hoy</button>
+            <button class="chip" data-rango="mes">Este mes</button>
+            <button class="chip activa" data-rango="todo">Todo</button>
+          </div>
+          <div class="rango">
+            <label>Desde<input type="date" id="r-desde"></label>
+            <label>Hasta<input type="date" id="r-hasta"></label>
+          </div>
+          <select id="r-filtro-estado" aria-label="Filtrar por estado"></select>
+          <select id="r-proveedor" aria-label="Filtrar por proveedor"><option value="">Todos los proveedores</option></select>
+          <button id="r-limpiar" class="btn sec chico">Limpiar filtros</button>
+        </div>
+        <div id="r-resumen" class="resumen-r"></div>
+        <div class="scroll-x"><table class="tabla-realizadas">
+          <thead id="r-cabecera"></thead>
+          <tbody id="r-filas"></tbody>
+        </table></div>
+        <p id="r-mensaje" class="mensaje"></p>
+      </section>
+    </main>
+  </div>
 
   <div class="layout vista" id="vista-comparar" hidden>
     <aside class="lateral">
@@ -289,5 +328,6 @@
 
   <script src="app.js"></script>
   <script src="tradicional.js"></script>
+  <script src="realizadas.js"></script>
 </body>
 </html>

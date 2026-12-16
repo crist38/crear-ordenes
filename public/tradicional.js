@@ -496,5 +496,13 @@
     else mostrarInfoPdf('Suelta un archivo <b>PDF</b>.', 'aviso');
   });
 
+  window.OC.abrirTradicional = (id) => {
+    window.OC.mostrarVista('vista-tradicional');
+    return abrir(id);
+  };
+  document.addEventListener('vista', (ev) => {
+    if (ev.detail === 'vista-tradicional') cargarLista();
+  });
+
   cargarEmpresa().then(nueva);
 })();

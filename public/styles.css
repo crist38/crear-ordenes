@@ -252,3 +252,27 @@ dialog textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; f
 .pdf-info.aviso { border-color: #f1d48a; background: var(--aviso-bg); }
 .pdf-info ul { margin: 6px 0 0; padding-left: 18px; color: var(--aviso); }
 .pdf-info .cargando { color: var(--suave); }
+
+/* ---------- Órdenes realizadas ---------- */
+.principal.ancho { max-width: 1300px; margin: 0 auto; width: 100%; }
+.barra-filtros { flex-direction: row; flex-wrap: wrap; align-items: end; gap: 8px; margin: 0 0 12px; }
+.barra-filtros #r-buscar { flex: 1 1 260px; min-width: 200px; }
+.barra-filtros .rango { display: flex; gap: 6px; }
+.barra-filtros .rango label { display: flex; flex-direction: column; font-size: 12px; color: var(--suave); }
+.barra-filtros select { min-width: 160px; }
+.btn.chico { padding: 5px 10px; font-size: 13px; }
+.resumen-r { display: flex; gap: 22px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; background: #f7f9ff; border: 1px solid var(--borde); border-radius: 8px; font-size: 14px; }
+.resumen-r small { color: var(--suave); }
+.tabla-realizadas { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tabla-realizadas th { text-align: left; padding: 8px; border-bottom: 2px solid var(--borde); cursor: pointer; user-select: none; white-space: nowrap; background: #fafbfc; position: sticky; top: 0; }
+.tabla-realizadas th:hover { color: var(--primario); }
+.tabla-realizadas td { padding: 8px; border-bottom: 1px solid var(--borde); }
+.tabla-realizadas .num { text-align: right; white-space: nowrap; }
+.tabla-realizadas tbody tr[data-id] { cursor: pointer; }
+.tabla-realizadas tbody tr[data-id]:hover { background: var(--info-bg); }
+.tabla-realizadas tr.anulada td:not(:last-child) { color: var(--suave); text-decoration: line-through; }
+.tabla-realizadas .vacia { text-align: center; color: var(--suave); padding: 24px; }
+.barra-filtros input, .barra-filtros select, #r-tipo { padding: 7px 8px; border: 1px solid var(--borde); border-radius: 6px; font: inherit; font-size: 14px; background: #fff; }
+.barra-filtros select { width: auto; flex: 0 1 200px; }
+.barra-filtros .chip { white-space: nowrap; }
+.barra-filtros .rapidos { align-self: center; }

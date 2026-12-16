@@ -605,6 +605,10 @@ async function mostrarAlmacen() {
 window.OC = {
   $, $$, api, parseNumero, parsearTexto, mostrarVista, cargarParaComparar,
   fechaHoy, parametrosFiltro, iniciarFiltros, leerPdf,
+  abrirComparacion(id) {
+    mostrarVista('vista-comparar');
+    return abrirOrden(id);
+  },
   puedeEliminar: () => estado.puedeEliminar !== false,
   abrirPegar(fn) {
     estado.ladoPegar = fn;
