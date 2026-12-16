@@ -388,8 +388,18 @@
         </div>
       </div>`;
 
+    // "Guardar como PDF" propone el título de la página como nombre de archivo
+    const nombreArchivo = `OC ${d.numero.trim()} - ${p.nombre.trim()}`
+      .replace(/[\\/:*?"<>|]+/g, '-')
+      .replace(/\s+/g, ' ')
+      .slice(0, 120);
+    const tituloOriginal = document.title;
+    const lanzar = () => {
+      document.title = nombreArchivo;
+      window.addEventListener('afterprint', () => (document.title = tituloOriginal), { once: true });
+      window.print();
+    };
     const logo = $('#impresion .doc-logo');
-    const lanzar = () => window.print();
     if (logo.complete) lanzar();
     else logo.addEventListener('load', lanzar, { once: true });
   }
