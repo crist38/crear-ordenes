@@ -17,8 +17,8 @@
       </div>
     </div>
     <nav class="pestanas" role="tablist">
-      <button class="pestana activa" role="tab" data-vista="vista-comparar" aria-selected="true">Comparar OC</button>
-      <button class="pestana" role="tab" data-vista="vista-tradicional" aria-selected="false">Orden tradicional</button>
+      <button class="pestana activa" role="tab" data-vista="vista-tradicional" aria-selected="true">Orden tradicional</button>
+      <button class="pestana" role="tab" data-vista="vista-comparar" aria-selected="false">Comparar OC</button>
     </nav>
     <div class="barra-der">
       <div class="fecha-hoy" id="fecha-hoy"></div>
@@ -27,7 +27,7 @@
     </div>
   </header>
 
-  <div class="layout vista" id="vista-comparar">
+  <div class="layout vista" id="vista-comparar" hidden>
     <aside class="lateral">
       <button id="btn-nueva" class="btn bloque">+ Nueva comparación</button>
       <input id="buscar" type="search" placeholder="Buscar Nº, cliente, código o producto…" aria-label="Buscar órdenes">
@@ -65,6 +65,7 @@
           <div class="acciones-lado">
             <button class="btn sec" data-accion="agregar">+ Línea</button>
             <button class="btn sec" data-accion="pegar">Pegar desde Excel</button>
+            <label class="btn sec">📄 Importar PDF<input type="file" accept="application/pdf,.pdf" data-accion="pdf" hidden></label>
             <label class="btn sec">Importar CSV<input type="file" accept=".csv,.txt,.tsv" data-accion="archivo" hidden></label>
             <button class="btn sec peligro" data-accion="limpiar">Limpiar</button>
           </div>
@@ -82,6 +83,7 @@
           <div class="acciones-lado">
             <button class="btn sec" data-accion="agregar">+ Línea</button>
             <button class="btn sec" data-accion="pegar">Pegar desde Excel</button>
+            <label class="btn sec">📄 Importar PDF<input type="file" accept="application/pdf,.pdf" data-accion="pdf" hidden></label>
             <label class="btn sec">Importar CSV<input type="file" accept=".csv,.txt,.tsv" data-accion="archivo" hidden></label>
             <button class="btn sec peligro" data-accion="limpiar">Limpiar</button>
           </div>
@@ -127,7 +129,7 @@
   </div>
 
   <!-- ===================== ORDEN TRADICIONAL ===================== -->
-  <div class="layout vista" id="vista-tradicional" hidden>
+  <div class="layout vista" id="vista-tradicional">
     <aside class="lateral">
       <button id="t-btn-nueva" class="btn bloque">+ Nueva orden</button>
       <input id="t-buscar" type="search" placeholder="Buscar Nº, proveedor, RUT o producto…" aria-label="Buscar órdenes tradicionales">
@@ -152,7 +154,16 @@
       <ul id="t-lista" class="lista"></ul>
     </aside>
 
-    <main class="principal">
+    <main class="principal" id="t-principal">
+      <section class="tarjeta zona-pdf" id="t-zona-pdf">
+        <div class="zona-pdf-texto">
+          <b>¿Te llegó en PDF?</b>
+          <span>Arrastra aquí la cotización, factura u orden de compra, o</span>
+        </div>
+        <label class="btn">📄 Importar PDF<input type="file" accept="application/pdf,.pdf" id="t-archivo-pdf" hidden></label>
+        <div id="t-pdf-info" class="pdf-info" hidden></div>
+      </section>
+
       <section class="tarjeta">
         <div class="tarjeta-titulo">
           <h2 id="t-titulo">Nueva orden de compra</h2>

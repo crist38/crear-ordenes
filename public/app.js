@@ -149,6 +149,22 @@ function quitarFilasVacias(lado) {
   }
 }
 
+/* ---------- PDF ---------- */
+/** Envía el PDF al servidor y devuelve lo interpretado (cabecera, líneas y avisos). */
+async function leerPdf(archivo) {
+  if (!/\.pdf$/i.test(archivo.name) && archivo.type !== 'application/pdf') {
+    throw new Error('El archivo no es un PDF');
+  }
+  const res = await fetch('/api/pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/pdf' },
+    body: archivo,
+  });
+  const datos = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(datos.error || `Error ${res.status} al leer el PDF`);
+  return datos;
+}
+
 /* ---------- API ---------- */
 async function api(metodo, ruta, body) {
   const res = await fetch(ruta, {
@@ -447,11 +463,25 @@ function iniciar() {
       if (accion === 'limpiar' && confirm(`¿Borrar todas las líneas de la OC ${lado}?`)) cargarLineas(lado, []);
     });
     p.addEventListener('change', async (ev) => {
-      if (ev.target.dataset.accion !== 'archivo') return;
+      const accion = ev.target.dataset.accion;
+      if (accion !== 'archivo' && accion !== 'pdf') return;
       const archivo = ev.target.files[0];
-      if (!archivo) return;
-      agregarDesdeTexto(lado, await archivo.text(), true);
       ev.target.value = '';
+      if (!archivo) return;
+      if (accion === 'archivo') return agregarDesdeTexto(lado, await archivo.text(), true);
+
+      mostrarMensaje(`Leyendo ${archivo.name}…`);
+      try {
+        const r = await leerPdf(archivo);
+        if (!r.lineas.length) return mostrarMensaje(r.avisos.join(' '), 'error');
+        cargarLineas(lado, r.lineas);
+        if (!$('#numero').value.trim() && r.numero) $('#numero').value = r.numero;
+        if (!$('#contraparte').value.trim() && r.proveedor?.nombre) $('#contraparte').value = r.proveedor.nombre;
+        const extra = r.avisos.length ? ' Revisa: ' + r.avisos.join(' ') : '';
+        mostrarMensaje(`${r.lineas.length} línea(s) leídas del PDF en la OC ${lado}.${extra}`, r.avisos.length ? '' : 'ok');
+      } catch (err) {
+        mostrarMensaje(err.message, 'error');
+      }
     });
     // Enter en la última celda agrega una línea nueva
     p.addEventListener('keydown', (ev) => {
@@ -574,7 +604,7 @@ async function mostrarAlmacen() {
 
 window.OC = {
   $, $$, api, parseNumero, parsearTexto, mostrarVista, cargarParaComparar,
-  fechaHoy, parametrosFiltro, iniciarFiltros,
+  fechaHoy, parametrosFiltro, iniciarFiltros, leerPdf,
   puedeEliminar: () => estado.puedeEliminar !== false,
   abrirPegar(fn) {
     estado.ladoPegar = fn;

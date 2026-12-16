@@ -155,6 +155,7 @@
 
   async function nueva() {
     st.id = null;
+    mostrarInfoPdf('');
     let numero = '';
     try {
       numero = (await api('GET', '/api/tradicionales/siguiente')).numero;
@@ -174,6 +175,7 @@
       $('#t-titulo').textContent = 'Orden de compra Nº ' + o.numero;
       $('#t-eliminar').hidden = !window.OC.puedeEliminar();
       mensaje('');
+      mostrarInfoPdf('');
       cargarLista();
     } catch (err) {
       mensaje(err.message, 'error');
@@ -234,6 +236,78 @@
     } catch (err) {
       mensaje('No se pudo cargar la lista: ' + err.message, 'error');
     }
+  }
+
+  /* ---------- Importar PDF ---------- */
+  const TIPOS_DOC = {
+    orden_compra: 'Orden de compra',
+    cotizacion: 'Cotización',
+    factura: 'Factura',
+    nota_venta: 'Nota de venta',
+    documento: 'Documento',
+  };
+
+  function mostrarInfoPdf(html, clase = '') {
+    const box = $('#t-pdf-info');
+    box.hidden = !html;
+    box.className = 'pdf-info ' + clase;
+    box.innerHTML = html;
+  }
+
+  async function importarPdf(archivo) {
+    if (!archivo) return;
+    const hayLineas = leerLineas().some((l) => Object.values(l).some((v) => String(v).trim()));
+    if ((hayLineas || st.id) && !confirm('¿Reemplazar el proveedor y las líneas de esta orden con los datos del PDF?')) return;
+
+    mostrarInfoPdf(`<span class="cargando">Leyendo ${escapar(archivo.name)}…</span>`);
+    let r;
+    try {
+      r = await window.OC.leerPdf(archivo);
+    } catch (err) {
+      return mostrarInfoPdf(`<b>No se pudo importar:</b> ${escapar(err.message)}`, 'aviso');
+    }
+
+    // Proveedor
+    if (r.proveedor?.nombre) {
+      $('#t-prov-nombre').value = r.proveedor.nombre;
+      $('#t-prov-rut').value = r.proveedor.rut || '';
+      $('#t-prov-contacto').value = r.proveedor.contacto || '';
+      $('#t-prov-telefono').value = r.proveedor.telefono || '';
+      $('#t-prov-giro').value = '';
+      $('#t-prov-direccion').value = '';
+    }
+
+    // Una OC trae su propio número y fecha; una cotización o factura queda como referencia
+    const tipo = TIPOS_DOC[r.tipo] || 'Documento';
+    const referencia = `Según ${tipo.toLowerCase()} Nº ${r.numero}${r.fecha ? ' del ' + fechaLarga(r.fecha) : ''}`;
+    if (r.tipo === 'orden_compra' && r.numero) {
+      $('#t-numero').value = r.numero;
+      if (r.fecha) $('#t-fecha').value = r.fecha;
+    } else if (r.numero && !$('#t-obs').value.includes(referencia)) {
+      $('#t-obs').value = [referencia, $('#t-obs').value.trim()].filter(Boolean).join('\n');
+    }
+
+    if (r.lineas.length) cargarLineas(r.lineas);
+    recalcular();
+
+    // Resumen y verificación contra los totales impresos en el PDF
+    const calc = calcular(leerLineas(), $('#t-afecto').checked);
+    const partes = [
+      `<b>${escapar(tipo)}${r.numero ? ' Nº ' + escapar(r.numero) : ''}</b>`,
+      r.proveedor?.nombre ? escapar(r.proveedor.nombre) : '',
+      `${r.lineas.length} línea(s) leída(s)`,
+    ].filter(Boolean);
+    let html = partes.join(' · ');
+    let ok = r.lineas.length > 0 && !r.avisos.length;
+    if (r.totalesPdf?.neto !== undefined) {
+      const coincide = Math.abs(calc.neto - r.totalesPdf.neto) <= 1;
+      ok = ok && coincide;
+      html += `<br>Neto del PDF ${pesos(r.totalesPdf.neto)} ${coincide ? '✔ coincide con el calculado' : `✖ calculado: ${pesos(calc.neto)}`}`;
+    }
+    if (r.avisos.length) html += '<ul>' + r.avisos.map((a) => `<li>${escapar(a)}</li>`).join('') + '</ul>';
+    html += '<br><small>Revisa los datos antes de guardar.</small>';
+    mostrarInfoPdf(html, ok ? 'ok' : 'aviso');
+    mensaje('');
   }
 
   /* ---------- Impresión ---------- */
@@ -396,6 +470,30 @@
         precio: Number.isNaN(l.precioN) ? l.precio : r2(l.precioN * (1 - (l.descuentoN || 0) / 100)),
       })),
     });
+  });
+
+  // Importar PDF: botón y arrastrar/soltar sobre la pestaña
+  $('#t-archivo-pdf').addEventListener('change', (ev) => {
+    const archivo = ev.target.files[0];
+    ev.target.value = '';
+    importarPdf(archivo);
+  });
+  const principal = $('#t-principal');
+  const zona = $('#t-zona-pdf');
+  principal.addEventListener('dragover', (ev) => {
+    if (![...ev.dataTransfer.types].includes('Files')) return;
+    ev.preventDefault();
+    zona.classList.add('arrastrando');
+  });
+  principal.addEventListener('dragleave', (ev) => {
+    if (!principal.contains(ev.relatedTarget)) zona.classList.remove('arrastrando');
+  });
+  principal.addEventListener('drop', (ev) => {
+    ev.preventDefault();
+    zona.classList.remove('arrastrando');
+    const archivo = [...ev.dataTransfer.files].find((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+    if (archivo) importarPdf(archivo);
+    else mostrarInfoPdf('Suelta un archivo <b>PDF</b>.', 'aviso');
   });
 
   cargarEmpresa().then(nueva);

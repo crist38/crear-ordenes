@@ -1,11 +1,21 @@
 # Órdenes de compra · Prowindows Limitada
 
-App en Node.js (sin dependencias externas) con dos pestañas:
+App en Node.js con dos pestañas:
 
+- **Orden tradicional** (principal): crear la orden de compra a mano o **desde un PDF** (cotización, factura u
+  orden de compra del proveedor), con proveedor, condiciones, detalle, neto, IVA 19% y total, e imprimirla o
+  guardarla en PDF con el logo.
 - **Comparar OC**: compara **la OC enviada** (la que te manda el cliente/proveedor) con **la OC generada por tu programa**.
-- **Orden tradicional**: crear la orden de compra a mano, con proveedor, condiciones, detalle, neto, IVA 19% y total, e imprimirla o guardarla en PDF con el logo.
 
 ## Uso
+
+Requiere Node.js 22.13 o superior. La primera vez:
+
+```powershell
+npm install
+```
+
+Después:
 
 ```powershell
 npm start
@@ -16,7 +26,7 @@ Abrir http://localhost:3000 (otro puerto: `$env:PORT=4000; npm start`).
 ### Comparar OC
 
 1. Ingresar Nº de orden, cliente/proveedor y fecha.
-2. Cargar las líneas de cada lado: a mano, con **Pegar desde Excel** o con **Importar CSV**.
+2. Cargar las líneas de cada lado: a mano, con **Importar PDF**, **Pegar desde Excel** o **Importar CSV**.
    Columnas en orden: `Código, Descripción, Cantidad, Precio unitario`
    (separador tabulador, `;` o `,`; si la primera fila es encabezado se ignora).
 3. **Comparar** muestra las diferencias; **Guardar orden** la guarda con su resultado.
@@ -24,11 +34,17 @@ Abrir http://localhost:3000 (otro puerto: `$env:PORT=4000; npm start`).
 
 ### Orden tradicional
 
-1. El Nº de orden se propone correlativo (se puede cambiar).
-2. Completar proveedor, condiciones y el detalle (código, descripción, unidad, cantidad, precio, % descuento).
-3. **Guardar orden**, **Imprimir / PDF** (en el diálogo de impresión elegir "Guardar como PDF").
-4. **Comparar con OC enviada** lleva las líneas a la pestaña Comparar como "OC generada".
-5. **Mi empresa** (arriba a la derecha): razón social, RUT, giro, dirección, teléfono y email que salen en el documento impreso.
+1. **Importar PDF** (o arrastrar el PDF a la pestaña): lee proveedor, RUT, Nº de documento, fecha y las líneas
+   (código, descripción, unidad, cantidad, precio, descuento) y compara el neto calculado con el impreso en el PDF.
+   - Si es una **orden de compra**, toma su número y fecha.
+   - Si es una **cotización o factura**, mantiene el correlativo y anota "Según cotización Nº …" en observaciones.
+   - Es automático pero no infalible: **revisa antes de guardar**. Los PDF escaneados (imagen) no tienen texto y
+     hay que ingresarlos a mano.
+2. El Nº de orden se propone correlativo (se puede cambiar).
+3. Completar proveedor, condiciones y el detalle (código, descripción, unidad, cantidad, precio, % descuento).
+4. **Guardar orden**, **Imprimir / PDF** (en el diálogo de impresión elegir "Guardar como PDF").
+5. **Comparar con OC enviada** lleva las líneas a la pestaña Comparar como "OC generada".
+6. **Mi empresa** (arriba a la derecha): razón social, RUT, giro, dirección, teléfono y email que salen en el documento impreso.
 
 ### Buscar
 
@@ -77,5 +93,7 @@ También se acepta `1,234.56`. Un punto con 1 o 2 decimales (`12.5`) o que empie
 - `lib/almacenFirestore.js` – guarda en Firebase (API REST de Firestore, sin dependencias).
 - `lib/almacen.js` – guarda en `data/ordenes.json` y `data/tradicionales.json` (datos de empresa en `data/empresa.json`).
 - `lib/filtros.js` – búsqueda por texto, fechas y estado.
+- `lib/leerPdf.js` – lee el texto del PDF con su posición (pdfjs-dist) y arma filas y columnas.
+- `lib/interpretarOc.js` – reconoce la tabla de productos, el proveedor, el Nº y los totales.
 - `public/` – interfaz web (`img/` tiene los logos).
 - `test/` – pruebas (`npm test`).

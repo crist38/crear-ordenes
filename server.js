@@ -8,6 +8,8 @@ const { Almacen } = require('./lib/almacen');
 const { AlmacenFirestore } = require('./lib/almacenFirestore');
 const { construirTradicional, siguienteNumero } = require('./lib/tradicional');
 const { filtrar, textoComparacion, textoTradicional, filtrosDesdeUrl } = require('./lib/filtros');
+const { leerFilasPdf } = require('./lib/leerPdf');
+const { interpretarOc } = require('./lib/interpretarOc');
 
 // Variables de entorno desde .env (si existe)
 const ARCHIVO_ENV = path.join(__dirname, '.env');
@@ -17,6 +19,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const LIMITE_BODY = 5 * 1024 * 1024; // 5 MB
+const LIMITE_PDF = 20 * 1024 * 1024; // 20 MB
 
 const COLECCIONES = {
   comparaciones: 'oc_comparaciones',
@@ -26,9 +29,9 @@ const COLECCIONES = {
 
 const EMPRESA_DEFECTO = {
   nombre: 'Prowindows Limitada',
-  rut: '',
+  rut: '78.012.354-0',
   giro: 'Fabricación e instalación de ventanas de PVC y aluminio',
-  direccion: '',
+  direccion: 'Pasaje Uno Poniente 849, La Antena, La Serena',
   telefono: '',
   email: 'prowindowslimitada@gmail.com',
 };
@@ -112,6 +115,25 @@ async function prepararAlmacen() {
 function enviarJSON(res, status, datos) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(datos));
+}
+
+/** Lee el cuerpo como bytes (para PDFs). */
+function leerBinario(req, limite) {
+  return new Promise((resolve, reject) => {
+    let tam = 0;
+    const partes = [];
+    req.on('data', (c) => {
+      tam += c.length;
+      if (tam > limite) {
+        reject(Object.assign(new Error('El archivo es demasiado grande (máximo 20 MB)'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      partes.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(partes)));
+    req.on('error', reject);
+  });
 }
 
 function leerBody(req) {
@@ -239,6 +261,22 @@ async function manejarApi(req, res, url) {
   if (nombre === 'comparar' && !id && req.method === 'POST') {
     const body = await leerBody(req);
     return enviarJSON(res, 200, compararOrdenes(body.enviada, body.generada));
+  }
+
+  if (nombre === 'pdf' && !id && req.method === 'POST') {
+    const datos = await leerBinario(req, LIMITE_PDF);
+    if (datos.subarray(0, 1024).indexOf('%PDF-') === -1) {
+      return enviarJSON(res, 400, { error: 'El archivo no es un PDF' });
+    }
+    let filas;
+    try {
+      filas = await leerFilasPdf(datos);
+    } catch (err) {
+      const msg = /password/i.test(err.name + err.message) ? 'El PDF está protegido con contraseña' : 'No se pudo leer el PDF: ' + err.message;
+      return enviarJSON(res, 422, { error: msg });
+    }
+    const empresa = { ...EMPRESA_DEFECTO, ...((await almacenes.leerEmpresa()) || {}) };
+    return enviarJSON(res, 200, interpretarOc(filas, empresa));
   }
 
   if (nombre === 'tradicionales' && id === 'siguiente' && req.method === 'GET') {
