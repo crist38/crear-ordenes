@@ -1,0 +1,35 @@
+// Bloque para agregar en Termopanel/firestore.rules, dentro de
+// "match /databases/{database}/documents { ... }" (por ejemplo, al final).
+// Mismo criterio que el resto del proyecto: sin Firebase Auth y sin borrar.
+// Publicar con:  firebase deploy --only firestore:rules   (desde la carpeta Termopanel)
+
+    // ---- App "orden de compra" ----
+    // Comparaciones OC enviada vs OC generada
+    match /oc_comparaciones/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.numero is string
+        && request.resource.data.numero.size() > 0
+        && request.resource.data.comparacion is map
+        && request.resource.data.enviada is list
+        && request.resource.data.generada is list;
+    }
+
+    // Órdenes de compra tradicionales
+    match /oc_ordenes/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.numero is string
+        && request.resource.data.numero.size() > 0
+        && request.resource.data.proveedor is map
+        && request.resource.data.proveedor.nombre is string
+        && request.resource.data.lineas is list
+        && request.resource.data.total is number
+        && request.resource.data.estado in ['borrador', 'emitida', 'recibida', 'anulada'];
+    }
+
+    // Datos de la empresa que salen en la orden impresa
+    match /oc_configuracion/empresa {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(
+        ['nombre', 'rut', 'giro', 'direccion', 'telefono', 'email']
+      );
+    }

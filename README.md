@@ -1,0 +1,81 @@
+# Órdenes de compra · Prowindows Limitada
+
+App en Node.js (sin dependencias externas) con dos pestañas:
+
+- **Comparar OC**: compara **la OC enviada** (la que te manda el cliente/proveedor) con **la OC generada por tu programa**.
+- **Orden tradicional**: crear la orden de compra a mano, con proveedor, condiciones, detalle, neto, IVA 19% y total, e imprimirla o guardarla en PDF con el logo.
+
+## Uso
+
+```powershell
+npm start
+```
+
+Abrir http://localhost:3000 (otro puerto: `$env:PORT=4000; npm start`).
+
+### Comparar OC
+
+1. Ingresar Nº de orden, cliente/proveedor y fecha.
+2. Cargar las líneas de cada lado: a mano, con **Pegar desde Excel** o con **Importar CSV**.
+   Columnas en orden: `Código, Descripción, Cantidad, Precio unitario`
+   (separador tabulador, `;` o `,`; si la primera fila es encabezado se ignora).
+3. **Comparar** muestra las diferencias; **Guardar orden** la guarda con su resultado.
+4. **Exportar CSV** descarga la comparación (abre directo en Excel).
+
+### Orden tradicional
+
+1. El Nº de orden se propone correlativo (se puede cambiar).
+2. Completar proveedor, condiciones y el detalle (código, descripción, unidad, cantidad, precio, % descuento).
+3. **Guardar orden**, **Imprimir / PDF** (en el diálogo de impresión elegir "Guardar como PDF").
+4. **Comparar con OC enviada** lleva las líneas a la pestaña Comparar como "OC generada".
+5. **Mi empresa** (arriba a la derecha): razón social, RUT, giro, dirección, teléfono y email que salen en el documento impreso.
+
+### Buscar
+
+En la columna izquierda de cada pestaña:
+- Texto: Nº de orden, cliente/proveedor, RUT, código o descripción de producto
+  (no importan los acentos ni el orden de las palabras: `perfil pvc` encuentra "Perfil PVC blanco").
+- **Hoy**, **Este mes**, **Todo** o un rango **Desde / Hasta**.
+- En Orden tradicional, también por estado.
+
+## Dónde se guardan los datos
+
+Por defecto en **Firebase** (Firestore), el mismo proyecto de la app Termopanel
+(`cotizador-termopaneles`), configurado en `.env` (ver `.env.example`):
+
+| Colección | Contenido |
+|---|---|
+| `oc_comparaciones` | Comparaciones OC enviada vs generada |
+| `oc_ordenes` | Órdenes de compra tradicionales |
+| `oc_configuracion/empresa` | Datos de la empresa |
+
+Las reglas de Firestore de Termopanel deben permitir estas colecciones: el bloque está en
+`firestore-reglas-ordenes.txt`. Mientras no estén publicadas, Firebase rechaza el acceso y la app
+**sigue funcionando con archivos locales** (`data/`), mostrando el aviso en rojo arriba.
+Después de publicarlas hay que reiniciar la app.
+
+En Firebase no se permite eliminar (mismo criterio que Termopanel): se usa el estado "Anulada".
+Para trabajar solo local: `ALMACEN=local` en `.env`.
+
+## Cómo compara
+
+- Las líneas se emparejan por **código** (sin importar mayúsculas/espacios); si no hay código, por descripción.
+- Estados por línea: `OK`, `Diferencia` (cantidad, precio o total), `Falta en mi programa`, `No viene en la enviada`.
+- Una descripción distinta se marca como aviso, no como error.
+- Tolerancia de 0,005 para redondeos.
+
+## Números
+
+Se usa la convención chilena: `1.000` = mil, `1.234,56` = mil doscientos treinta y cuatro con 56.
+También se acepta `1,234.56`. Un punto con 1 o 2 decimales (`12.5`) o que empieza en 0 (`0.750`) se toma como decimal.
+
+## Estructura
+
+- `server.js` – servidor HTTP y API REST (`/api/ordenes`, `/api/comparar`, `/api/tradicionales`, `/api/empresa`).
+- `lib/comparar.js` – lógica de comparación.
+- `lib/tradicional.js` – totales, IVA y validación de la orden tradicional.
+- `lib/almacenFirestore.js` – guarda en Firebase (API REST de Firestore, sin dependencias).
+- `lib/almacen.js` – guarda en `data/ordenes.json` y `data/tradicionales.json` (datos de empresa en `data/empresa.json`).
+- `lib/filtros.js` – búsqueda por texto, fechas y estado.
+- `public/` – interfaz web (`img/` tiene los logos).
+- `test/` – pruebas (`npm test`).

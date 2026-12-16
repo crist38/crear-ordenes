@@ -1,0 +1,15 @@
+{
+  "name": "orden-de-compra",
+  "version": "1.0.0",
+  "description": "Ingreso de órdenes de compra y comparación entre la OC enviada y la generada por el sistema",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,320 @@
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { compararOrdenes } = require('./lib/comparar');
+const { Almacen } = require('./lib/almacen');
+const { AlmacenFirestore } = require('./lib/almacenFirestore');
+const { construirTradicional, siguienteNumero } = require('./lib/tradicional');
+const { filtrar, textoComparacion, textoTradicional, filtrosDesdeUrl } = require('./lib/filtros');
+
+// Variables de entorno desde .env (si existe)
+const ARCHIVO_ENV = path.join(__dirname, '.env');
+if (fs.existsSync(ARCHIVO_ENV)) process.loadEnvFile(ARCHIVO_ENV);
+
+const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const LIMITE_BODY = 5 * 1024 * 1024; // 5 MB
+
+const COLECCIONES = {
+  comparaciones: 'oc_comparaciones',
+  tradicionales: 'oc_ordenes',
+  configuracion: 'oc_configuracion',
+};
+
+const EMPRESA_DEFECTO = {
+  nombre: 'Prowindows Limitada',
+  rut: '',
+  giro: 'Fabricación e instalación de ventanas de PVC y aluminio',
+  direccion: '',
+  telefono: '',
+  email: 'prowindowslimitada@gmail.com',
+};
+const CAMPOS_EMPRESA = Object.keys(EMPRESA_DEFECTO);
+
+const TIPOS = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+};
+
+/* ---------- Almacenamiento: Firebase (Firestore) o archivos locales ---------- */
+
+function almacenesLocales() {
+  const archivoEmpresa = path.join(DATA_DIR, 'empresa.json');
+  return {
+    comparaciones: new Almacen(path.join(DATA_DIR, 'ordenes.json')),
+    tradicionales: new Almacen(path.join(DATA_DIR, 'tradicionales.json')),
+    async leerEmpresa() {
+      try {
+        return JSON.parse(fs.readFileSync(archivoEmpresa, 'utf8'));
+      } catch {
+        return null;
+      }
+    },
+    async guardarEmpresa(datos) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(archivoEmpresa, JSON.stringify(datos, null, 2), 'utf8');
+      return datos;
+    },
+  };
+}
+
+function almacenesFirestore(proyecto, apiKey) {
+  const crear = (coleccion) => new AlmacenFirestore({ proyecto, apiKey, coleccion });
+  const config = crear(COLECCIONES.configuracion);
+  return {
+    comparaciones: crear(COLECCIONES.comparaciones),
+    tradicionales: crear(COLECCIONES.tradicionales),
+    leerEmpresa: () => config.leerDoc('empresa'),
+    guardarEmpresa: (datos) => config.guardarDoc('empresa', datos),
+    async probar() {
+      await this.comparaciones.probar();
+      await this.tradicionales.probar();
+    },
+  };
+}
+
+let almacenes = almacenesLocales();
+const estadoAlmacen = { almacen: 'local', proyecto: '', puedeEliminar: true, aviso: '' };
+
+/** Elige el almacenamiento al iniciar: Firebase si está configurado y las reglas lo permiten. */
+async function prepararAlmacen() {
+  const proyecto = process.env.FIREBASE_PROJECT_ID;
+  const apiKey = process.env.FIREBASE_API_KEY;
+  const modo = (process.env.ALMACEN || (proyecto ? 'firestore' : 'local')).toLowerCase();
+  if (modo !== 'firestore') return;
+
+  if (!proyecto || !apiKey) {
+    estadoAlmacen.aviso = 'ALMACEN=firestore pero faltan FIREBASE_PROJECT_ID o FIREBASE_API_KEY en .env. Se usa almacenamiento local.';
+    return;
+  }
+  const fb = almacenesFirestore(proyecto, apiKey);
+  try {
+    await fb.probar();
+    almacenes = fb;
+    Object.assign(estadoAlmacen, { almacen: 'firestore', proyecto, puedeEliminar: false, aviso: '' });
+  } catch (err) {
+    estadoAlmacen.aviso = `${err.message}. Se usa almacenamiento local hasta que se corrija (y se reinicie la app).`;
+  }
+}
+
+/* ---------- Utilidades HTTP ---------- */
+
+function enviarJSON(res, status, datos) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(datos));
+}
+
+function leerBody(req) {
+  return new Promise((resolve, reject) => {
+    let tam = 0;
+    const partes = [];
+    req.on('data', (c) => {
+      tam += c.length;
+      if (tam > LIMITE_BODY) {
+        reject(Object.assign(new Error('El cuerpo de la petición es demasiado grande'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      partes.push(c);
+    });
+    req.on('end', () => {
+      if (!partes.length) return resolve({});
+      try {
+        resolve(JSON.parse(Buffer.concat(partes).toString('utf8')));
+      } catch {
+        reject(Object.assign(new Error('JSON inválido'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+/* ---------- Órdenes ---------- */
+
+/** Comparación: valida la cabecera y calcula el resultado. */
+function construirComparacion(body) {
+  const numero = String(body.numero ?? '').trim();
+  if (!numero) throw Object.assign(new Error('El número de orden es obligatorio'), { status: 400 });
+
+  const comparacion = compararOrdenes(body.enviada, body.generada);
+  return {
+    numero,
+    contraparte: String(body.contraparte ?? '').trim(),
+    fecha: String(body.fecha ?? '').trim(),
+    notas: String(body.notas ?? '').trim(),
+    enviada: comparacion.lineas.map((l) => l.enviada).filter(Boolean),
+    generada: comparacion.lineas.map((l) => l.generada).filter(Boolean),
+    comparacion,
+    estado: comparacion.resumen.coincide ? 'coincide' : 'con_diferencias',
+  };
+}
+
+const RECURSOS = {
+  ordenes: {
+    almacen: () => almacenes.comparaciones,
+    construir: construirComparacion,
+    texto: textoComparacion,
+    resumen: (o) => ({
+      id: o.id,
+      numero: o.numero,
+      contraparte: o.contraparte,
+      fecha: o.fecha,
+      estado: o.estado,
+      resumen: o.comparacion?.resumen,
+      actualizada: o.actualizada,
+    }),
+  },
+  tradicionales: {
+    almacen: () => almacenes.tradicionales,
+    construir: construirTradicional,
+    texto: textoTradicional,
+    resumen: (o) => ({
+      id: o.id,
+      numero: o.numero,
+      proveedor: o.proveedor?.nombre,
+      fecha: o.fecha,
+      estado: o.estado,
+      total: o.total,
+    }),
+  },
+};
+
+/** CRUD común para comparaciones y órdenes tradicionales. */
+async function manejarRecurso(req, res, url, recurso, id) {
+  const almacen = recurso.almacen();
+
+  if (!id) {
+    if (req.method === 'GET') {
+      const lista = filtrar(await almacen.listar(), filtrosDesdeUrl(url), recurso.texto);
+      return enviarJSON(res, 200, lista.map(recurso.resumen));
+    }
+    if (req.method === 'POST') {
+      const orden = recurso.construir(await leerBody(req));
+      const dup = (await almacen.listar()).find((o) => o.numero === orden.numero);
+      if (dup) return enviarJSON(res, 409, { error: `Ya existe la orden ${orden.numero}`, id: dup.id });
+      return enviarJSON(res, 201, await almacen.crear(orden));
+    }
+    return enviarJSON(res, 405, { error: 'Método no permitido' });
+  }
+
+  if (req.method === 'GET') {
+    const o = await almacen.obtener(id);
+    return o ? enviarJSON(res, 200, o) : enviarJSON(res, 404, { error: 'Orden no encontrada' });
+  }
+  if (req.method === 'PUT') {
+    const orden = recurso.construir(await leerBody(req));
+    const dup = (await almacen.listar()).find((o) => o.numero === orden.numero && o.id !== id);
+    if (dup) return enviarJSON(res, 409, { error: `Ya existe la orden ${orden.numero}` });
+    const o = await almacen.actualizar(id, orden);
+    return o ? enviarJSON(res, 200, o) : enviarJSON(res, 404, { error: 'Orden no encontrada' });
+  }
+  if (req.method === 'DELETE') {
+    if (!estadoAlmacen.puedeEliminar) {
+      return enviarJSON(res, 403, { error: 'En Firebase no se permite eliminar órdenes. Cambia su estado a "Anulada".' });
+    }
+    return (await almacen.eliminar(id))
+      ? enviarJSON(res, 200, { ok: true })
+      : enviarJSON(res, 404, { error: 'Orden no encontrada' });
+  }
+  return enviarJSON(res, 405, { error: 'Método no permitido' });
+}
+
+async function manejarApi(req, res, url) {
+  const partes = url.pathname.split('/').filter(Boolean); // ['api', recurso, id?]
+  if (partes.length > 3) return enviarJSON(res, 404, { error: 'Ruta no encontrada' });
+  const [, nombre, id] = partes;
+
+  if (nombre === 'estado' && !id && req.method === 'GET') return enviarJSON(res, 200, estadoAlmacen);
+
+  if (nombre === 'comparar' && !id && req.method === 'POST') {
+    const body = await leerBody(req);
+    return enviarJSON(res, 200, compararOrdenes(body.enviada, body.generada));
+  }
+
+  if (nombre === 'tradicionales' && id === 'siguiente' && req.method === 'GET') {
+    return enviarJSON(res, 200, { numero: siguienteNumero(await almacenes.tradicionales.listar()) });
+  }
+
+  if (RECURSOS[nombre]) return manejarRecurso(req, res, url, RECURSOS[nombre], id);
+
+  if (nombre === 'empresa' && !id) {
+    if (req.method === 'GET') {
+      return enviarJSON(res, 200, { ...EMPRESA_DEFECTO, ...((await almacenes.leerEmpresa()) || {}) });
+    }
+    if (req.method === 'PUT') {
+      const body = await leerBody(req);
+      const empresa = Object.fromEntries(CAMPOS_EMPRESA.map((k) => [k, String(body[k] ?? '').trim()]));
+      return enviarJSON(res, 200, await almacenes.guardarEmpresa(empresa));
+    }
+  }
+
+  return enviarJSON(res, 404, { error: 'Ruta no encontrada' });
+}
+
+/* ---------- Archivos estáticos ---------- */
+
+function servirEstatico(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405);
+    return res.end();
+  }
+  let ruta;
+  try {
+    ruta = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400);
+    return res.end();
+  }
+  if (ruta === '/') ruta = '/index.html';
+  const archivo = path.normalize(path.join(PUBLIC_DIR, ruta));
+  if (!archivo.startsWith(PUBLIC_DIR + path.sep)) {
+    res.writeHead(403);
+    return res.end('Prohibido');
+  }
+  fs.readFile(archivo, (err, contenido) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('No encontrado');
+    }
+    res.writeHead(200, { 'Content-Type': TIPOS[path.extname(archivo)] || 'application/octet-stream' });
+    res.end(req.method === 'HEAD' ? undefined : contenido);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  try {
+    if (url.pathname.startsWith('/api/')) return await manejarApi(req, res, url);
+    return servirEstatico(req, res, url);
+  } catch (err) {
+    const status = err.status || 500;
+    if (status >= 500) console.error(err);
+    if (!res.headersSent) enviarJSON(res, status, { error: err.message || 'Error interno' });
+  }
+});
+
+if (require.main === module) {
+  prepararAlmacen().then(() => {
+    server.listen(PORT, () => {
+      console.log(`Órdenes de compra: http://localhost:${PORT}`);
+      if (estadoAlmacen.almacen === 'firestore') {
+        console.log(`Guardando en Firebase (proyecto ${estadoAlmacen.proyecto})`);
+      } else {
+        console.log(`Guardando en archivos locales (${DATA_DIR})`);
+        if (estadoAlmacen.aviso) console.warn('AVISO: ' + estadoAlmacen.aviso);
+      }
+    });
+  });
+}
+
+module.exports = { server, prepararAlmacen, estadoAlmacen };

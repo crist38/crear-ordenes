@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Órdenes de compra · Prowindows Limitada</title>
+  <link rel="icon" href="img/logo.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <img src="img/logo.png" alt="Logo Prowindows" class="marca-logo">
+      <div>
+        <img src="img/logo-texto.png" alt="Prowindows" class="marca-texto">
+        <div class="marca-sub">Limitada · Órdenes de compra</div>
+      </div>
+    </div>
+    <nav class="pestanas" role="tablist">
+      <button class="pestana activa" role="tab" data-vista="vista-comparar" aria-selected="true">Comparar OC</button>
+      <button class="pestana" role="tab" data-vista="vista-tradicional" aria-selected="false">Orden tradicional</button>
+    </nav>
+    <div class="barra-der">
+      <div class="fecha-hoy" id="fecha-hoy"></div>
+      <span id="almacen-estado" class="almacen" hidden></span>
+      <button id="btn-empresa" class="btn sec">Mi empresa</button>
+    </div>
+  </header>
+
+  <div class="layout vista" id="vista-comparar">
+    <aside class="lateral">
+      <button id="btn-nueva" class="btn bloque">+ Nueva comparación</button>
+      <input id="buscar" type="search" placeholder="Buscar Nº, cliente, código o producto…" aria-label="Buscar órdenes">
+      <div class="filtros" data-filtros="">
+        <div class="rapidos">
+          <button class="chip" data-rango="hoy">Hoy</button>
+          <button class="chip" data-rango="mes">Este mes</button>
+          <button class="chip activa" data-rango="todo">Todo</button>
+        </div>
+        <div class="rango">
+          <label>Desde<input type="date" id="desde"></label>
+          <label>Hasta<input type="date" id="hasta"></label>
+        </div>
+      </div>
+      <ul id="lista-ordenes" class="lista"></ul>
+    </aside>
+
+    <main class="principal">
+      <section class="tarjeta">
+        <h2 id="titulo-form">Nueva orden</h2>
+        <div class="cabecera">
+          <label>Nº de orden *<input id="numero" required></label>
+          <label>Cliente / proveedor<input id="contraparte"></label>
+          <label>Fecha<input id="fecha" type="date"></label>
+          <label class="ancho">Notas<input id="notas"></label>
+        </div>
+      </section>
+
+      <div class="dos-columnas">
+        <section class="tarjeta" data-lado="enviada">
+          <div class="tarjeta-titulo">
+            <h2>OC enviada <small>(lo que te mandan)</small></h2>
+            <span class="total-lado">Total: <b data-total>0,00</b></span>
+          </div>
+          <div class="acciones-lado">
+            <button class="btn sec" data-accion="agregar">+ Línea</button>
+            <button class="btn sec" data-accion="pegar">Pegar desde Excel</button>
+            <label class="btn sec">Importar CSV<input type="file" accept=".csv,.txt,.tsv" data-accion="archivo" hidden></label>
+            <button class="btn sec peligro" data-accion="limpiar">Limpiar</button>
+          </div>
+          <div class="scroll-x"><table class="tabla-lineas">
+            <thead><tr><th>Código</th><th>Descripción</th><th class="num">Cantidad</th><th class="num">Precio unit.</th><th class="num">Total</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </section>
+
+        <section class="tarjeta" data-lado="generada">
+          <div class="tarjeta-titulo">
+            <h2>OC generada <small>(mi programa)</small></h2>
+            <span class="total-lado">Total: <b data-total>0,00</b></span>
+          </div>
+          <div class="acciones-lado">
+            <button class="btn sec" data-accion="agregar">+ Línea</button>
+            <button class="btn sec" data-accion="pegar">Pegar desde Excel</button>
+            <label class="btn sec">Importar CSV<input type="file" accept=".csv,.txt,.tsv" data-accion="archivo" hidden></label>
+            <button class="btn sec peligro" data-accion="limpiar">Limpiar</button>
+          </div>
+          <div class="scroll-x"><table class="tabla-lineas">
+            <thead><tr><th>Código</th><th>Descripción</th><th class="num">Cantidad</th><th class="num">Precio unit.</th><th class="num">Total</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </section>
+      </div>
+
+      <div class="acciones">
+        <button id="btn-comparar" class="btn">Comparar</button>
+        <button id="btn-guardar" class="btn ok">Guardar orden</button>
+        <button id="btn-eliminar" class="btn peligro" hidden>Eliminar orden</button>
+        <span id="mensaje" role="status"></span>
+      </div>
+
+      <section id="resultado" class="tarjeta" hidden>
+        <div class="tarjeta-titulo">
+          <h2>Resultado de la comparación</h2>
+          <div>
+            <label class="check"><input type="checkbox" id="solo-dif"> Solo diferencias</label>
+            <button id="btn-exportar" class="btn sec">Exportar CSV</button>
+          </div>
+        </div>
+        <div id="veredicto" class="veredicto"></div>
+        <div id="resumen" class="resumen"></div>
+        <ul id="errores" class="errores"></ul>
+        <div class="scroll-x"><table class="tabla-resultado">
+          <thead>
+            <tr>
+              <th>Estado</th><th>Código</th><th>Descripción</th>
+              <th class="num">Cant. enviada</th><th class="num">Cant. generada</th>
+              <th class="num">Precio enviado</th><th class="num">Precio generado</th>
+              <th class="num">Total enviado</th><th class="num">Total generado</th>
+              <th class="num">Dif. total</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-resultado"></tbody>
+        </table></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== ORDEN TRADICIONAL ===================== -->
+  <div class="layout vista" id="vista-tradicional" hidden>
+    <aside class="lateral">
+      <button id="t-btn-nueva" class="btn bloque">+ Nueva orden</button>
+      <input id="t-buscar" type="search" placeholder="Buscar Nº, proveedor, RUT o producto…" aria-label="Buscar órdenes tradicionales">
+      <div class="filtros" data-filtros="t-">
+        <div class="rapidos">
+          <button class="chip" data-rango="hoy">Hoy</button>
+          <button class="chip" data-rango="mes">Este mes</button>
+          <button class="chip activa" data-rango="todo">Todo</button>
+        </div>
+        <div class="rango">
+          <label>Desde<input type="date" id="t-desde"></label>
+          <label>Hasta<input type="date" id="t-hasta"></label>
+        </div>
+        <select id="t-filtro-estado" aria-label="Filtrar por estado">
+          <option value="">Todos los estados</option>
+          <option value="borrador">Borrador</option>
+          <option value="emitida">Emitida</option>
+          <option value="recibida">Recibida</option>
+          <option value="anulada">Anulada</option>
+        </select>
+      </div>
+      <ul id="t-lista" class="lista"></ul>
+    </aside>
+
+    <main class="principal">
+      <section class="tarjeta">
+        <div class="tarjeta-titulo">
+          <h2 id="t-titulo">Nueva orden de compra</h2>
+          <label class="estado-oc">Estado
+            <select id="t-estado">
+              <option value="borrador">Borrador</option>
+              <option value="emitida">Emitida</option>
+              <option value="recibida">Recibida</option>
+              <option value="anulada">Anulada</option>
+            </select>
+          </label>
+        </div>
+        <div class="cabecera">
+          <label>Nº de orden *<input id="t-numero" required></label>
+          <label>Fecha de emisión<input id="t-fecha" type="date"></label>
+          <label>Fecha de entrega<input id="t-entrega" type="date"></label>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <h2>Proveedor</h2>
+        <div class="cabecera">
+          <label>Razón social *<input id="t-prov-nombre" required></label>
+          <label>RUT<input id="t-prov-rut" placeholder="76.123.456-7"></label>
+          <label>Giro<input id="t-prov-giro"></label>
+          <label>Dirección<input id="t-prov-direccion"></label>
+          <label>Contacto<input id="t-prov-contacto"></label>
+          <label>Teléfono / email<input id="t-prov-telefono"></label>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <h2>Condiciones</h2>
+        <div class="cabecera">
+          <label>Condición de pago
+            <select id="t-pago">
+              <option>Contado</option>
+              <option>Transferencia</option>
+              <option>30 días</option>
+              <option>45 días</option>
+              <option>60 días</option>
+              <option>Cheque</option>
+            </select>
+          </label>
+          <label>Lugar de entrega<input id="t-lugar"></label>
+          <label>Solicitado por<input id="t-solicitante"></label>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-titulo">
+          <h2>Detalle</h2>
+          <div class="acciones-lado">
+            <button class="btn sec" id="t-agregar">+ Línea</button>
+            <button class="btn sec" id="t-pegar">Pegar desde Excel</button>
+          </div>
+        </div>
+        <div class="scroll-x"><table class="tabla-lineas tabla-trad">
+          <thead><tr>
+            <th>Código</th><th>Descripción</th><th>Unidad</th>
+            <th class="num">Cantidad</th><th class="num">Precio unit.</th><th class="num">% Dcto.</th><th class="num">Total</th><th></th>
+          </tr></thead>
+          <tbody id="t-lineas"></tbody>
+        </table></div>
+        <div class="totales">
+          <label class="check"><input type="checkbox" id="t-afecto" checked> Afecto a IVA (19%)</label>
+          <dl>
+            <dt>Neto</dt><dd id="t-neto">$0</dd>
+            <dt>IVA 19%</dt><dd id="t-iva">$0</dd>
+            <dt class="total">Total</dt><dd class="total" id="t-total">$0</dd>
+          </dl>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <label class="campo-bloque">Observaciones<textarea id="t-obs" rows="3"></textarea></label>
+      </section>
+
+      <div class="acciones">
+        <button id="t-guardar" class="btn ok">Guardar orden</button>
+        <button id="t-imprimir" class="btn">Imprimir / PDF</button>
+        <button id="t-a-comparar" class="btn sec" title="Abre la pestaña Comparar con estas líneas como OC generada">Comparar con OC enviada</button>
+        <button id="t-eliminar" class="btn peligro" hidden>Eliminar orden</button>
+        <span id="t-mensaje" role="status"></span>
+      </div>
+    </main>
+  </div>
+
+  <!-- Documento que se imprime (se llena desde el formulario tradicional) -->
+  <div id="impresion" class="impresion" aria-hidden="true"></div>
+
+  <dialog id="dlg-empresa">
+    <form method="dialog" id="form-empresa">
+      <h3>Datos de mi empresa</h3>
+      <p class="ayuda">Aparecen en el encabezado de las órdenes impresas.</p>
+      <div class="cabecera dos">
+        <label>Razón social<input name="nombre"></label>
+        <label>RUT<input name="rut"></label>
+        <label>Giro<input name="giro"></label>
+        <label>Dirección<input name="direccion"></label>
+        <label>Teléfono<input name="telefono"></label>
+        <label>Email<input name="email"></label>
+      </div>
+      <div class="acciones">
+        <button value="cancelar" class="btn sec">Cancelar</button>
+        <button value="ok" class="btn">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-pegar">
+    <form method="dialog">
+      <h3>Pegar líneas</h3>
+      <p class="ayuda">Copia las columnas desde Excel en este orden: <b>Código, Descripción, Cantidad, Precio unitario</b>. Se acepta tabulador, punto y coma o coma como separador. Si la primera fila es encabezado, se ignora.</p>
+      <textarea id="txt-pegar" rows="12" placeholder="A-001	Tornillo 3/8	100	12,50"></textarea>
+      <label class="check"><input type="checkbox" id="reemplazar" checked> Reemplazar las líneas actuales</label>
+      <div class="acciones">
+        <button value="cancelar" class="btn sec">Cancelar</button>
+        <button value="ok" class="btn">Agregar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+  <script src="tradicional.js"></script>
+</body>
+</html>
