@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingresar · Órdenes de compra · Prowindows Limitada</title>
+  <link rel="icon" href="img/logo.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="login">
+    <form id="form-login" class="tarjeta">
+      <div class="marca-login">
+        <img src="img/logo-texto.png" alt="Prowindows">
+        <h2>Órdenes de compra</h2>
+      </div>
+      <label>Usuario
+        <input name="usuario" autocomplete="username" autocapitalize="none" required autofocus>
+      </label>
+      <label>Contraseña
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button class="btn" id="btn-ingresar">Ingresar</button>
+    </form>
+  </main>
+  <script src="login.js"></script>
+</body>
+</html>

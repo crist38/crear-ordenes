@@ -276,3 +276,13 @@ dialog textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; f
 .barra-filtros select { width: auto; flex: 0 1 200px; }
 .barra-filtros .chip { white-space: nowrap; }
 .barra-filtros .rapidos { align-self: center; }
+
+/* ---------- Sesión ---------- */
+.usuario { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--suave); text-transform: capitalize; }
+.login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.login form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; padding: 28px; }
+.login .marca-login { text-align: center; }
+.login .marca-login img { height: 56px; }
+.login label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--suave); }
+.login input { padding: 9px 10px; border: 1px solid var(--borde); border-radius: 6px; font-size: 15px; }
+.login .error { color: var(--error); background: #fef2f2; border-radius: 6px; padding: 8px 10px; font-size: 14px; margin: 0; }

@@ -7,6 +7,16 @@ App en Node.js con dos pestañas:
   guardarla en PDF con el logo.
 - **Comparar OC**: compara **la OC enviada** (la que te manda el cliente/proveedor) con **la OC generada por tu programa**.
 
+## Usuarios
+
+Para entrar se pide usuario y contraseña. Los usuarios son cuentas de **Firebase Authentication**
+del proyecto `cotizador-termopaneles` (los mismos que en Termopanel) y se crean, deshabilitan o
+cambian de contraseña en la consola de Firebase → Authentication → Users.
+
+- Se puede escribir solo el usuario (`yanina`) o el correo completo (`yanina@prowindows.local`).
+- `ADMIN_EMAILS` define los administradores (solo ellos editan **Mi empresa**).
+- La sesión dura 12 horas. Cambiar `SESSION_SECRET` cierra todas las sesiones.
+
 ## Uso
 
 Requiere Node.js 22.13 o superior. La primera vez:

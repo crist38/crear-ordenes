@@ -11,6 +11,7 @@ const { construirTradicional, siguienteNumero } = require('./lib/tradicional');
 const { filtrar, textoComparacion, textoTradicional, filtrosDesdeUrl } = require('./lib/filtros');
 const { leerFilasPdf } = require('./lib/leerPdf');
 const { interpretarOc } = require('./lib/interpretarOc');
+const sesion = require('./lib/sesion');
 
 // Variables de entorno desde .env (si existe)
 const ARCHIVO_ENV = path.join(__dirname, '.env');
@@ -286,6 +287,33 @@ async function manejarApi(req, res, url) {
   if (partes.length > 3) return enviarJSON(res, 404, { error: 'Ruta no encontrada' });
   const [, nombre, id] = partes;
 
+  /* ---- Sesión ---- */
+  const segura = EN_VERCEL || req.headers['x-forwarded-proto'] === 'https';
+  if (nombre === 'login' && !id && req.method === 'POST') {
+    const body = await leerBody(req);
+    const host = req.headers.host;
+    const origen = host ? `${req.headers['x-forwarded-proto'] || 'http'}://${host}/` : undefined;
+    const r = await sesion.autenticar(body.usuario, body.password, origen);
+    if (!r.ok) return enviarJSON(res, 401, { error: r.error });
+    const token = sesion.crearToken(r.usuario);
+    if (!token) return enviarJSON(res, 500, { error: 'Falta SESSION_SECRET (mínimo 32 caracteres) en el servidor' });
+    res.setHeader('Set-Cookie', sesion.cookieSesion(token, segura));
+    return enviarJSON(res, 200, { nombre: r.usuario.nombre, rol: r.usuario.rol });
+  }
+  if (nombre === 'logout' && !id && req.method === 'POST') {
+    res.setHeader('Set-Cookie', sesion.cookieBorrar(segura));
+    return enviarJSON(res, 200, { ok: true });
+  }
+
+  const usuario = sesion.usuarioDe(req);
+  if (!usuario) return enviarJSON(res, 401, { error: 'Inicia sesión para continuar', sesion: false });
+
+  if (nombre === 'yo' && !id && req.method === 'GET') {
+    return enviarJSON(res, 200, { nombre: usuario.nombre, email: usuario.email, rol: usuario.rol });
+  }
+
+  await asegurarAlmacen();
+
   if (nombre === 'estado' && !id && req.method === 'GET') return enviarJSON(res, 200, estadoAlmacen);
 
   if (nombre === 'comparar' && !id && req.method === 'POST') {
@@ -320,6 +348,7 @@ async function manejarApi(req, res, url) {
       return enviarJSON(res, 200, { ...EMPRESA_DEFECTO, ...((await almacenes.leerEmpresa()) || {}) });
     }
     if (req.method === 'PUT') {
+      if (usuario.rol !== 'admin') return enviarJSON(res, 403, { error: 'Solo un administrador puede cambiar los datos de la empresa' });
       const body = await leerBody(req);
       const empresa = Object.fromEntries(CAMPOS_EMPRESA.map((k) => [k, String(body[k] ?? '').trim()]));
       return enviarJSON(res, 200, await almacenes.guardarEmpresa(empresa));
@@ -330,6 +359,11 @@ async function manejarApi(req, res, url) {
 }
 
 /* ---------- Archivos estáticos ---------- */
+
+/** Lo que se puede ver sin sesión: la pantalla de login y sus recursos. */
+function esPublico(ruta) {
+  return ruta === '/login.html' || ruta === '/login.js' || ruta === '/styles.css' || ruta.startsWith('/img/');
+}
 
 function servirEstatico(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -362,9 +396,11 @@ function servirEstatico(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
-    if (url.pathname.startsWith('/api/')) {
-      await asegurarAlmacen();
-      return await manejarApi(req, res, url);
+    if (url.pathname.startsWith('/api/')) return await manejarApi(req, res, url);
+    // Páginas: sin sesión se va a login (los datos igual quedan protegidos en /api)
+    if (!esPublico(url.pathname) && !sesion.usuarioDe(req)) {
+      res.writeHead(302, { Location: '/login.html' });
+      return res.end();
     }
     return servirEstatico(req, res, url);
   } catch (err) {

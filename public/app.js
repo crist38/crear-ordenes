@@ -160,6 +160,7 @@ async function leerPdf(archivo) {
     headers: { 'Content-Type': 'application/pdf' },
     body: archivo,
   });
+  if (res.status === 401) return irALogin();
   const datos = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(datos.error || `Error ${res.status} al leer el PDF`);
   return datos;
@@ -172,9 +173,29 @@ async function api(metodo, ruta, body) {
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 401) return irALogin();
   const datos = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(datos.error || `Error ${res.status}`), { datos, status: res.status });
   return datos;
+}
+
+/* ---------- Sesión ---------- */
+/** Sin sesión (o vencida): a la pantalla de login. La promesa queda pendiente mientras se recarga. */
+function irALogin() {
+  location.replace('/login.html');
+  return new Promise(() => {});
+}
+
+/** Muestra el usuario, el botón Salir y oculta "Mi empresa" a quien no es administrador. */
+async function mostrarUsuario() {
+  const yo = await api('GET', '/api/yo');
+  $('#usuario-nombre').textContent = yo.nombre;
+  $('#usuario').hidden = false;
+  $('#btn-empresa').hidden = yo.rol !== 'admin';
+  $('#btn-salir').addEventListener('click', async () => {
+    await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+    location.replace('/login.html');
+  });
 }
 
 function datosFormulario() {
@@ -440,6 +461,7 @@ function mostrarMensaje(texto, tipo = '') {
 
 /* ---------- Eventos ---------- */
 function iniciar() {
+  mostrarUsuario().catch(() => {});
   for (const lado of ['enviada', 'generada']) {
     const p = panel(lado);
     p.addEventListener('input', (ev) => {
